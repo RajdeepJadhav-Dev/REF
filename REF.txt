@@ -1,0 +1,907 @@
+﻿GENERAL CODE:
+
+
+BACKEND
+
+
+const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
+const bcrypt = require("bcryptjs");
+const User = require("./models/User");
+
+
+const app = express();
+app.use(express.json());
+app.use(cors());
+
+
+// ✅ connect to MongoDB
+mongoose.connect("mongodb://127.0.0.1:27017/testdb")
+  .then(() => console.log("MongoDB Connected"))
+  .catch(err => console.log(err));
+
+
+// ✅ Register new user
+app.post("/register", async (req, res) => {
+  const { username, password } = req.body;
+  const hash = await bcrypt.hash(password, 10);
+  const user = new User({ username, password: hash });
+  await user.save();
+  res.json({ message: "User registered!" });
+});
+
+
+// ✅ Login user
+app.post("/login", async (req, res) => {
+  const { username, password } = req.body;
+  const user = await User.findOne({ username });
+  if (!user) return res.status(400).json({ message: "User not found" });
+
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) return res.status(400).json({ message: "Wrong password" });
+
+
+  res.json({ message: "Login successful", user });
+});
+
+
+app.listen(3000, () => console.log("Server running on http://localhost:3000"));
+
+
+MODEL
+const mongoose = require("mongoose");
+
+
+const UserSchema = new mongoose.Schema({
+  username: String,
+  password: String,
+});
+
+
+module.exports = mongoose.model("User", UserSchema);
+
+
+FRONTEND
+import React, { useState } from "react";
+import API from "./api";
+
+
+function App() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+
+
+  const register = async () => {
+    const res = await API.post("/register", { username, password });
+    setMessage(res.data.message);
+  };
+
+
+  const login = async () => {
+    try {
+      const res = await API.post("/login", { username, password });
+      setMessage(res.data.message);
+    } catch (err) {
+      setMessage(err.response.data.message);
+    }
+  };
+
+
+  return (
+    <div style={{ padding: 30 }}>
+      <h2>Simple Auth App</h2>
+      <input
+        placeholder="Username"
+        value={username}
+        onChange={e => setUsername(e.target.value)}
+      /><br /><br />
+      <input
+        placeholder="Password"
+        type="password"
+        value={password}
+        onChange={e => setPassword(e.target.value)}
+      /><br /><br />
+      <button onClick={register}>Register</button>
+      <button onClick={login} style={{ marginLeft: 10 }}>Login</button>
+      <p>{message}</p>
+    </div>
+  );
+}
+
+
+export default App;
+
+
+
+
+
+
+
+
+Communication of react with node
+// app.js
+const express = require("express");
+const app = express();
+const cors = require("cors");
+
+
+app.use(cors()); // Allow requests from React
+app.use(express.json());
+
+
+let posts = [
+  { id: 1, title: "Hello", content: "This is my first post" },
+  { id: 2, title: "Second", content: "This is another post" }
+];
+
+
+app.get("/posts", (req, res) => {
+  res.json(posts);
+});
+
+
+app.post("/posts", (req, res) => {
+  const newPost = { id: posts.length + 1, title: req.body.title, content: req.body.content };
+  posts.push(newPost);
+  res.json(newPost);
+});
+
+
+app.listen(3000, () => console.log("Backend running on http://localhost:3000"));
+
+
+
+
+
+
+
+
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+
+
+function App() {
+  const [posts, setPosts] = useState([]);
+
+
+  useEffect(() => {
+    axios.get("http://localhost:3000/posts")
+      .then((res) => setPosts(res.data))
+      .catch((err) => console.log(err));
+  }, []);
+
+
+  return (
+    <div>
+      <h2>Posts from Backend</h2>
+      <ul>
+        {posts.map((p) => (
+          <li key={p.id}>{p.title} - {p.content}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+
+export default App;
+
+
+import React, { useState } from "react";
+import axios from "axios";
+
+
+function App() {
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [posts, setPosts] = useState([]);
+
+
+  // Load posts
+  useEffect(() => {
+    axios.get("http://localhost:3000/posts")
+      .then(res => setPosts(res.data));
+  }, []);
+
+
+  // Add new post
+  const addPost = () => {
+    axios.post("http://localhost:3000/posts", { title, content })
+      .then(res => setPosts([...posts, res.data]));
+  };
+
+
+  return (
+    <div>
+      <h2>Simple Blog (React + Node)</h2>
+
+
+      <input
+        type="text"
+        placeholder="Title"
+        value={title}
+        onChange={e => setTitle(e.target.value)}
+      />
+      <input
+        type="text"
+        placeholder="Content"
+        value={content}
+        onChange={e => setContent(e.target.value)}
+      />
+      <button onClick={addPost}>Add Post</button>
+
+
+      <ul>
+        {posts.map(p => (
+          <li key={p.id}>{p.title} - {p.content}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+
+export default App;
+
+
+
+
+NODEJS AND MONGODB CONECTIVITY
+const express = require("express");
+const mongoose = require("mongoose");
+
+
+const app = express();
+app.use(express.json());
+
+
+// --- 1️⃣ Connect to MongoDB ---
+mongoose.connect("mongodb://127.0.0.1:27017/blogDB")
+  .then(() => console.log("✅ Connected to MongoDB"))
+  .catch((err) => console.log("❌ Error connecting to MongoDB:", err));
+
+
+// --- 2️⃣ Create a simple schema ---
+const postSchema = new mongoose.Schema({
+  title: String,
+  content: String
+});
+
+
+const Post = mongoose.model("Post", postSchema);
+
+
+// --- 3️⃣ Routes ---
+
+
+// Welcome route
+app.get("/", (req, res) => {
+  res.send("Welcome to the MongoDB Blog App!");
+});
+
+
+// Get all posts
+app.get("/posts", async (req, res) => {
+  const posts = await Post.find();
+  res.json(posts);
+});
+
+
+// Add new post
+app.post("/posts", async (req, res) => {
+  const newPost = new Post({
+    title: req.body.title,
+    content: req.body.content
+  });
+  await newPost.save();
+  res.json(newPost);
+});
+
+
+// --- 4️⃣ Start server ---
+app.listen(3000, () => console.log("Server running on http://localhost:3000"));
+
+
+
+
+FORM HANDLING FORM VALIDATION
+import React, { useState } from "react";
+
+
+function SimpleForm() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+
+    if (name === "" || email === "") {
+      setError("All fields are required!");
+    } else if (!email.includes("@")) {
+      setError("Enter a valid email!");
+    } else {
+      setError("");
+      alert("Form submitted successfully!");
+    }
+  };
+
+
+  return (
+    <div style={{ maxWidth: "300px", margin: "auto", marginTop: "40px" }}>
+      <h2>Simple Form</h2>
+      <form onSubmit={handleSubmit}>
+        <input
+          type="text"
+          placeholder="Enter name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        /><br /><br />
+
+
+        <input
+          type="email"
+          placeholder="Enter email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        /><br /><br />
+
+
+        {error && <p style={{ color: "red" }}>{error}</p>}
+
+
+        <button type="submit">Submit</button>
+      </form>
+    </div>
+  );
+}
+
+
+export default SimpleForm;
+
+
+TODO LIST
+import ToDoList from './ToDoList.jsx';
+
+
+function App() {
+
+
+  return (<ToDoList />)
+}
+
+
+export default App
+
+
+import React, { useState } from 'react'
+
+
+function ToDoList(){
+
+
+    const [tasks, setTasks] = useState([]);
+    const [newTask, setNewTask] = useState("");
+
+
+    function handleInputChange(event){
+        setNewTask(event.target.value);
+    }
+
+
+    function addTask(){
+        if(newTask.trim() !== ""){
+            setTasks(t => [...t, newTask]);
+            setNewTask("");
+        }
+    }
+
+
+    function deleteTask(index){
+        const updatedTasks = tasks.filter((_, i) => i !== index);
+        setTasks(updatedTasks);
+    }
+
+
+    function moveTaskUp(index){
+
+
+        if(index > 0){
+            const updatedTasks = [...tasks];
+            [updatedTasks[index], updatedTasks[index - 1]] = 
+            [updatedTasks[index - 1], updatedTasks[index]];
+            setTasks(updatedTasks);
+        }
+    }
+
+
+    function moveTaskDown(index){
+
+
+        if(index < tasks.length - 1){
+            const updatedTasks = [...tasks];
+            [updatedTasks[index], updatedTasks[index + 1]] = 
+            [updatedTasks[index + 1], updatedTasks[index]];
+            setTasks(updatedTasks);
+        }
+    }
+
+
+    return(
+    <div className="to-do-list">
+
+
+        <h1>To-Do-List</h1>
+
+
+        <div>
+            <input
+                type="text"
+                placeholder="Enter a task..."
+                value={newTask}
+                onChange={handleInputChange}/>
+            <button
+                className="add-button"
+                onClick={addTask}>
+                Add
+            </button>
+        </div>
+        <ol>
+            {tasks.map((task, index) => 
+                <li key={index}>
+                    <span className="text">{task}</span>
+                    <button
+                        className="delete-button"
+                        onClick={() => deleteTask(index)}>
+                        Delete
+                    </button>
+                    <button
+                        className="move-button"
+                        onClick={() => moveTaskUp(index)}>
+                         ☝ 
+                    </button>
+                    <button
+                        className="move-button"
+                        onClick={() => moveTaskDown(index)}>
+                         👇 
+                    </button>
+                </li>
+            )}
+        </ol>
+    </div>);
+}
+export default ToDoList
+
+
+body{
+    background-color: hsl(0, 0%, 10%);
+}
+.to-do-list{
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin-top: 100px;
+}
+h1{
+    font-size: 4rem;
+    color: white;
+}
+button{
+    font-size: 1.7rem;
+    font-weight: bold;
+    padding: 10px 20px;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.5s ease;
+}
+.add-button{
+    background-color: hsl(125, 47%, 54%);
+}
+.add-button:hover{
+    background-color: hsl(125, 47%, 44%);
+}
+.delete-button{
+    background-color: hsl(10, 90%, 50%);
+}
+.delete-button:hover{
+    background-color: hsl(10, 90%, 40%);
+}
+.move-button{
+    background-color: hsl(207, 90%, 64%);
+}
+.move-button:hover{
+    background-color: hsl(207, 90%, 54%);
+}
+input[type="text"]{
+    font-size: 1.6rem;
+    padding: 10px;
+    border: 2px solid hsla(0, 0%, 80%, 0.5);
+    border-radius: 5px;
+    color: hsla(0, 0%, 0%, 0.5);
+}
+ol{
+    padding: 0;
+}
+li{
+    font-size: 2rem;
+    font-weight: bold;
+    padding: 15px;
+    background-color: hsl(0, 0%, 97%);
+    margin-bottom: 10px;
+    border: 3px solid hsla(0, 0%, 85%, 0.75);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+}
+.text{
+    flex: 1;
+}
+.delete-button, .move-button{
+    padding: 8px 12px;
+    font-size: 1.4rem;
+    margin-left: 10px;
+}
+
+
+
+
+
+
+
+
+
+
+import React, { useState, useEffect } from "react";
+
+
+function Clock() {
+  const [time, setTime] = useState(new Date());
+  const [run, setRun] = useState(true);
+
+
+  useEffect(() => {
+    if (!run) return;
+    const t = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(t);
+  }, [run]);
+
+
+  return (
+    <div style={{ textAlign: "center", marginTop: "40px" }}>
+      <h2>Digital Clock</h2>
+      <h3>{time.toDateString()}</h3>
+      <h1>{time.toLocaleTimeString()}</h1>
+      <button onClick={() => setRun(!run)}>{run ? "Stop" : "Start"}</button>
+    </div>
+  );
+}
+
+
+export default Clock;
+
+
+
+
+
+
+
+
+Map and filter
+ {fruits.map((fruit, index) => (
+          <li key={index}>{fruit}</li>
+        ))}
+
+
+
+
+ numbers
+    .filter((num) => num % 2 === 0)
+    .map((num) => num * 2);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+API INTEGRATION
+
+
+import React, { useState } from &#39;react&#39;;
+import newsData from &#39;./news.json&#39;;
+const App = () =&gt; {
+const [number, setNumber] = useState(0);
+const fetchData = () =&gt; {
+const totalArticles = newsData.articles.length;
+const randomIndex = Math.floor(Math.random() * totalArticles);
+setNumber(randomIndex);
+};
+return (
+&lt;div style={{ padding: &quot;20px&quot;, fontFamily: &quot;Arial&quot; }}&gt;
+&lt;h1&gt;India News&lt;/h1&gt;
+{newsData.articles &amp;&amp; newsData.articles[number] ? (
+&lt;div&gt;
+&lt;h2&gt;{newsData.articles[number].title}&lt;/h2&gt;
+&lt;a
+href={newsData.articles[number].url}
+target=&quot;_blank&quot;
+&gt;
+{newsData.articles[number].url}
+&lt;/a&gt;
+&lt;p&gt;{newsData.articles[number].description}&lt;/p&gt;
+&lt;p&gt;{newsData.articles[number].content}&lt;/p&gt;
+&lt;/div&gt;
+) : (
+&lt;p&gt;No news found&lt;/p&gt;
+)}
+&lt;button
+onClick={fetchData}
+style={{
+marginTop: &quot;20px&quot;,
+padding: &quot;10px 20px&quot;,
+fontSize: &quot;16px&quot;,
+cursor: &quot;pointer&quot;,
+}}
+&gt;
+Next News
+&lt;/button&gt;
+&lt;/div&gt;
+);
+};
+export default App;
+
+
+ROUTING IN EXPRESS
+
+
+const express = require('express');
+const app = express();
+const port = 8080;
+
+
+// Respond to GET request on the root route
+app.get('/', (req, res) => {
+    res.send('GET request to the homepage');
+});
+
+
+// Respond to POST request on the root route  
+app.post('/', (req, res) => {
+    res.send('POST request to the homepage');
+});
+
+
+// Respond to GET request on the /about route
+app.get('/about', (req, res) => {
+    res.send('About page');
+});
+
+
+//  Start the server
+app.listen(port, () => {
+    console.log(`Server is running on http://localhost:${port}`);
+});
+
+
+Blog application express
+
+
+const express = require("express");
+const app = express();
+
+
+app.use(express.json());
+
+
+// --- Mock Data ---
+let posts = [
+  { id: 1, title: "Hello", content: "This is my first post" },
+  { id: 2, title: "Second", content: "This is another post" }
+];
+
+
+let comments = [
+  { id: 1, postId: 1, text: "Nice!" },
+  { id: 2, postId: 2, text: "Good post" }
+];
+
+
+// --- Welcome Route ---
+app.get("/", (req, res) => {
+  res.send("Welcome to the Simple Blog App!");
+});
+
+
+// --- Posts Routes ---
+
+
+// List all posts
+app.get("/posts", (req, res) => {
+  res.json(posts);
+});
+
+
+// Get specific post
+app.get("/posts/:id", (req, res) => {
+  const post = posts.find(p => p.id == req.params.id);
+  res.json(post);
+});
+
+
+// Create new post
+app.post("/posts", (req, res) => {
+  const newPost = { id: posts.length + 1, title: req.body.title, content: req.body.content };
+  posts.push(newPost);
+  res.json(newPost);
+});
+
+
+// --- Comments Routes ---
+
+
+// List all comments
+app.get("/comments", (req, res) => {
+  res.json(comments);
+});
+
+
+// Add new comment
+app.post("/comments", (req, res) => {
+  const newComment = { id: comments.length + 1, postId: req.body.postId, text: req.body.text };
+  comments.push(newComment);
+  res.json(newComment);
+});
+
+
+// --- Start Server ---
+app.listen(3000, () => {
+  console.log("Server running on http://localhost:3000");
+});
+Node and mongo connectivity
+const { MongoClient } = require('mongodb'); 
+ // Connection URI - replace 'mydb' with your desired database name  const uri = "mongodb://localhost:27017/company"; 
+ async function createDatabase() { 
+ const client = new MongoClient(uri);
+ try { 
+ // Connect to the MongoDB cluster 
+ await client.connect(); 
+ console.log("Connected to MongoDB server."); 
+ const doc = { 
+ title: "Charade", 
+ genres: ["Comedy", "Romance", "Thriller"], 
+ year: 1963, 
+ cast: ["Cary Grant", "Audrey Hepburn", "Walter Matthau"],  } 
+ // Access the database. This implicitly creates 'mydb' if it doesn't exist 
+ // when you perform a write operation on a collection within it.  const db = client.db("company"); 
+ // Example: Create a collection and insert a document to trigger database creation 
+ const collection = db.collection('Employee'); 
+ //await collection.insertOne(doc); 
+ await collection.find().toArray(); 
+ console.log("Database 'company' and collection 'Employee' created (if they didn't exist) and data inserted."); 
+ } catch (e) { 
+ console.error(e); 
+ } finally { 
+ // Close the connection to the MongoDB cluster 
+ await client.close(); 
+ console.log("Connection closed."); 
+ } 
+ } 
+ createDatabase().catch(console.error);
+// Insert DB 
+ // const { MongoClient } = require('mongodb'); // For native driver - Already declared above 
+ // OR 
+ //const mongoose = require('mongoose'); // For Mongoose 
+ // const uri = "mongodb://localhost:27017/company"; // Already declared above  async function connectToMongo() { 
+ const client = new MongoClient(uri); 
+ try { 
+ await client.connect(); 
+ console.log("Connected to MongoDB!"); 
+ return client; 
+ } catch (e) { 
+ console.error("Error connecting to MongoDB:", e);  process.exit(1); // Exit if connection fails 
+ } 
+ } 
+ async function insertDocument() { 
+ const client=await connectToMongo(); 
+ const db=client.db("company"); 
+ const collection=db.collection("Employee"); 
+ const 
+doc={name:"Raj",age:24,city:"Noida",salary:40000,technology:["c","cpp","Java"]};  const result=await collection.insertOne(doc); 
+ console.log("Document inserted with ID:",result.insertedId);  client.close();  
+  
+ } 
+ insertDocument(); 
+  
+// Delete Db 
+// const { MongoClient } = require('mongodb'); // Already declared above // Replace the connection string with your MongoDB connection URI
+// const uri = "mongodb://localhost:27017/"; // Already declared above 
+// const client = new MongoClient(uri); // Using separate client for delete operations 
+const deleteClient = new MongoClient("mongodb://localhost:27017/"); 
+async function connectToDatabase() { 
+ try { 
+ await deleteClient.connect(); 
+ console.log("Connected to MongoDB"); 
+ return deleteClient; 
+ } catch (e) { 
+ console.error("Connection failed", e); 
+ throw e; 
+ } 
+} 
+async function closeConnection() { 
+ await deleteClient.close(); 
+ console.log("Connection to MongoDB closed"); 
+} 
+async function deleteOneDocument() { 
+ const database = deleteClient.db("company"); 
+ const collection = database.collection("Employee"); 
+ const filter = { name: "Arjun" }; 
+ const result = await collection.deleteOne(filter); 
+ if (result.deletedCount === 1) { 
+ console.log("Successfully deleted one document."); 
+ } else { 
+ console.log("No documents matched the query. Deleted 0 documents.");
+ } 
+} 
+async function deleteManyDocuments() { 
+ const database = deleteClient.db("company"); 
+ const collection = database.collection("Employee"); 
+ const filter = { status: "inactive" }; 
+ const result = await collection.deleteMany(filter); 
+ console.log(`Deleted ${result.deletedCount} documents.`); } 
+// Main execution function 
+async function main() { 
+ let client; 
+ try { 
+ client = await connectToDatabase(); 
+ await deleteOneDocument(); 
+ await deleteManyDocuments(); 
+ } catch (e) { 
+ console.error(e); 
+ } finally { 
+ if (client) { 
+ await closeConnection(); 
+ } 
+ } 
+} 
+main(); 
+// Update DB 
+// const { MongoClient } = require('mongodb'); // Already declared above
+// const uri = "mongodb://localhost:27017/"; // Already declared above // const client = new MongoClient(uri); // Using separate client for update operations 
+const updateClient = new MongoClient("mongodb://localhost:27017/"); 
+async function connectToDb() { 
+ try { 
+ await updateClient.connect(); 
+ console.log("Connected to MongoDB!"); 
+ } catch (err) { 
+ console.error("Error connecting to MongoDB:", err); 
+ } 
+} 
+connectToDb(); 
+async function updateSingleDocument() { 
+ try { 
+ const database = updateClient.db("company"); // Replace "mydatabase" with your database name 
+ const collection = database.collection("Employee"); // Replace "mycollection" with your collection name 
+ const filter = { name: "Raj" }; // Query to find the document  const updateDoc = { 
+ $set: { age: 24, city: "Nellore" } // Use $set to update specific fields 
+ }; 
+ const result = await collection.updateOne(filter, updateDoc);  console.log(`${result.matchedCount} document(s) matched the filter.`);  console.log(`${result.modifiedCount} document(s) were modified.`);  } catch (err) { 
+ console.error("Error updating document:", err); 
+ } finally { 
+ // Close the connection if needed after the operation
+ await updateClient.close(); 
+ } 
+} 
+updateSingleDocument();
